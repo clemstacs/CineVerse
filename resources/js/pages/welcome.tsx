@@ -17,7 +17,11 @@ function Details({film,item,close,signed}:{film:Film;item?:Item;close:()=>void;s
     const dialog=useRef<HTMLDialogElement>(null);
     useEffect(()=>{dialog.current?.showModal()},[]);
     const form=useForm({film_id:film.id,status:item?.status??'Plan to watch',rating:String(item?.rating??''),review:item?.review??''});
-    const opts={preserveScroll:true,onSuccess:()=>{close()}};
+    const success=(message:string)=>{
+        close();
+        window.dispatchEvent(new CustomEvent('cine-feedback',{detail:message}));
+    };
+    const opts={preserveScroll:true,onSuccess:()=>success(item?'Changes saved.':'Film saved to your list.')};
     return <dialog ref={dialog} onCancel={close} aria-label={film.title}>
         <button className="exit" onClick={close} aria-label="Close">×</button>
         <img src={art(film)} alt="" onError={e=>e.currentTarget.hidden=true}/>
@@ -42,15 +46,29 @@ function Details({film,item,close,signed}:{film:Film;item?:Item;close:()=>void;s
                 <label>Private review<textarea maxLength={1000} placeholder="What stayed with you?" value={form.data.review} onChange={e=>form.setData('review',e.target.value)}/></label>
                 <div role="alert">{Object.values(form.errors).join(' ')}</div>
                 <button disabled={form.processing} className="red">{item?'Save changes':'+ Add to watchlist'}</button>
-                {item&&<button type="button" disabled={form.processing} onClick={()=>{if(confirm('Delete this entry and review?'))form.delete('/watchlist/'+item.id,opts)}}>Remove</button>}
+                {item&&<button type="button" disabled={form.processing} onClick={()=>{if(confirm('Delete this entry and review?'))form.delete('/watchlist/'+item.id,{preserveScroll:true,onSuccess:()=>success('Film removed.')})}}>Remove</button>}
             </form>}
         </div>
     </dialog>
 }
 
 export default function Welcome(props: Props | {dashboardName:string;items:Item[]}) {
-    if ('dashboardName' in props) return <Overview name={props.dashboardName} items={props.items}/>;
-    return <Catalog {...props}/>;
+    const [notice,setNotice]=useState('');
+    useEffect(()=>{
+        let timer:number;
+        const show=(event:Event)=>{
+            setNotice((event as CustomEvent<string>).detail);
+            window.clearTimeout(timer);
+            timer=window.setTimeout(()=>setNotice(''),3500);
+        };
+        window.addEventListener('cine-feedback',show);
+        return ()=>{window.clearTimeout(timer);window.removeEventListener('cine-feedback',show)};
+    },[]);
+    return <>
+        <style>{watchStyles}</style>
+        {'dashboardName' in props ? <Overview name={props.dashboardName} items={props.items}/> : <Catalog {...props}/>}
+        <div className="cineNotice" role="status">{notice}</div>
+    </>;
 }
 
 function Catalog({films,items,library,offline}:Props){
@@ -61,13 +79,24 @@ function Catalog({films,items,library,offline}:Props){
     const picks=['Spirited Away','Princess Mononoke','Ponyo'].map(title=>films.find(m=>m.title===title)??films[0]);
     const hero=picks[slide];
     const list=library?items.map(i=>i.film):films;
-    const results=list.filter(m=>(m.title+' '+m.director).toLowerCase().includes(query.trim().toLowerCase()));
+    const [status,setStatus]=useState('');
+    const [year,setYear]=useState('');
+    const [rating,setRating]=useState('');
+    const [sort,setSort]=useState('');
     const saved=(m:Film)=>items.find(i=>i.film.id===m.id);
+    const years=Array.from(new Set(list.map(m=>String(m.release_date)))).sort().reverse();
+    const results=list.filter(m=>(m.title+' '+m.director).toLowerCase().includes(query.trim().toLowerCase()))
+        .filter(m=>!year||String(m.release_date)===year)
+        .filter(m=>!library||!status||saved(m)?.status===status)
+        .filter(m=>!library||!rating||String(saved(m)?.rating??0)===rating);
+    if(library && sort==='rating')results.sort((a,b)=>(saved(b)?.rating??0)-(saved(a)?.rating??0));
+    if(library && sort==='title')results.sort((a,b)=>a.title.localeCompare(b.title));
+    if(library && sort==='year')results.sort((a,b)=>Number(b.release_date)-Number(a.release_date));
     return <main className="cv">
         <Head title={library?'My watchlist':'CineVerse'}/>
         <nav>
             <Link className="logo" href="/">CINEVERSE</Link>
-            {auth.user?<><Link href="/watchlist">My list ({items.length})</Link><Link href={dashboard()}>Dashboard</Link></>:
+            {auth.user?<><Link href="/watchlist">My list ({items.length})</Link><Link href={dashboard()}>Dashboard</Link><Link href="/settings/profile">Profile</Link><Link as="button" method="post" href="/logout">Log out</Link></>:
             <><Link href={login()}>Log in</Link><Link className="red" href={register()}>Register</Link></>}
         </nav>
         {!library?<header style={{backgroundImage:'linear-gradient(0deg,#090909,transparent 40%),linear-gradient(90deg,#070707f7,#07070785 48%,transparent),url('+art(hero)+')'}}>
@@ -82,12 +111,32 @@ function Catalog({films,items,library,offline}:Props){
         <div id="browse">
             <div className="tools"><h2>{library?'Your films':'A journey through cinema'}</h2>
             <input type="search" aria-label="Search films" placeholder="Search film or director" value={query} onChange={e=>setQuery(e.target.value)}/></div>
+            <div className="cineFilters">
+                <select aria-label="Release year" value={year} onChange={e=>setYear(e.target.value)}>
+                    <option value="">All years</option>{years.map(y=><option key={y}>{y}</option>)}
+                </select>
+                {library&&<>
+                    <select aria-label="Watch status" value={status} onChange={e=>setStatus(e.target.value)}>
+                        <option value="">All statuses</option><option>Plan to watch</option><option>Watching</option><option>Watched</option>
+                    </select>
+                    <select aria-label="My rating" value={rating} onChange={e=>setRating(e.target.value)}>
+                        <option value="">All ratings</option><option value="0">Unrated</option>
+                        {[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}
+                    </select>
+                    <select aria-label="Sort films" value={sort} onChange={e=>setSort(e.target.value)}>
+                        <option value="">Recently added</option><option value="rating">Highest rating</option>
+                        <option value="year">Newest release</option><option value="title">Title A–Z</option>
+                    </select>
+                </>}
+                <button onClick={()=>{setStatus('');setYear('');setRating('');setQuery('');setSort('')}}>Reset</button>
+                <span role="status">{results.length} of {list.length} films</span>
+            </div>
             {offline&&<p>Offline collection · Showing saved catalog data</p>}
-            {!results.length&&<p>{query?'No matches. Try another title or director.':'Open a film and add it to your watchlist to begin.'}</p>}
-            {eras.map(([years,title,text],i)=>{
-                const group=results.filter(m=>(+m.release_date<2000?0:+m.release_date<2010?1:2)===i);
-                return group.length?<section key={years}>
-                    <small>CHAPTER 0{i+1}　/　{years}</small><h2>{title}</h2><p>{text}</p>
+            {!results.length&&<p>{list.length?'No matches. Reset your filters or try another title.':'Open a film and add it to your watchlist to begin.'}</p>}
+            {(library?[['','','']]:eras).map(([years,title,text],i)=>{
+                const group=library?results:results.filter(m=>(+m.release_date<2000?0:+m.release_date<2010?1:2)===i);
+                return group.length?<section key={years} className={library?"myShelf":undefined}>
+                    {!library&&<><small>CHAPTER 0{i+1}　/　{years}</small><h2>{title}</h2><p>{text}</p></>}
                     <div className="shelf">{group.map(m=>{
                         const item=saved(m);
                         return <button key={m.id} onClick={()=>setSelected(m)}>
@@ -182,5 +231,30 @@ const deskStyles=`
 .cvdesk nav{gap:14px;font-size:14px}
 .cvdesk nav .logo{width:100%}
 .cvdesk .deskHero{padding:46px 6vw 82px}
+}
+`;
+
+const watchStyles=`
+.cv .intro{padding:34px 5vw 8px;background:linear-gradient(110deg,#280e12,#090909 62%)}
+.cv .intro h1{font-size:clamp(34px,4vw,56px);margin:0;max-width:none}
+.cv .intro p{margin:8px 0}
+.cv .intro a{font-size:14px;text-decoration:underline}
+.cv .cineFilters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+.cv .cineFilters select{width:auto;font-size:15px;padding:10px}
+.cv .cineFilters button{color:#ff8189;padding:8px}
+.cv .cineFilters span{margin-left:auto;color:#ccc;font-size:14px}
+.cv .myShelf{margin:22px 0}
+.cv nav button{padding:0;color:#ff8991;font:inherit}
+.cv [role=alert]{color:#ff9ea6}
+.cineNotice:not(:empty){position:fixed;z-index:100;bottom:32px;left:50%;transform:translateX(-50%);background:#fffcf9;color:#141414;padding:14px 24px;border-radius:8px;border-left:5px solid #db1424;box-shadow:0 6px 25px #0007;font-weight:600;width:max-content;max-width:90vw}
+@media(max-width:650px){
+.cv nav .logo{width:100%}
+.cv nav{gap:12px;font-size:14px}
+.cv .tools input{width:100%}
+.cv .cineFilters{display:grid;grid-template-columns:1fr 1fr}
+.cv .cineFilters select{min-width:0;width:100%;font-size:14px}
+.cv .shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cv .tools{gap:6px}
+.cv .inside select{min-width:0;padding:8px}
 }
 `;
