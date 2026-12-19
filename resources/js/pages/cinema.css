@@ -1,0 +1,37 @@
+.cv{background:#090909;color:#fff;min-height:100vh;font:16px/1.5 Arial,sans-serif;color-scheme:dark}
+.cv nav,.cv .tools{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.cv nav{padding:15px 5vw;background:#080808}
+.cv .logo{font:bold 31px Impact,'Arial Narrow',sans-serif;color:#ff2336;letter-spacing:-1px;margin-right:auto}
+.cv header,.cv .intro{padding:8vh 5vw 4vh;background-size:cover;background-position:center}
+.cv header{min-height:60vh;display:block}
+.cv h1{font-size:clamp(46px,6vw,100px);letter-spacing:-.055em;max-width:12ch;font-weight:900;line-height:.99;margin:20px 0}
+.cv h2{font-size:clamp(24px,2.3vw,40px);font-weight:750;letter-spacing:-.035em;line-height:1.2;margin:10px 0}
+.cv p{color:#c5c5cb;margin:10px 0 22px;max-width:70ch}
+.cv header p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:48ch;color:white;text-shadow:0 1px 5px black}
+.cv small{font-size:12px;color:#ff5460;letter-spacing:.17em;font-weight:700}
+.cv button,.cv .red,.cv .light{display:inline-block;cursor:pointer;padding:11px 20px;border-radius:6px;font-weight:700;font-size:15px}
+.cv .red{background:#ce091a;color:white}
+.cv .light{margin-left:10px;background:#ffffffeb;color:#171717}
+.cv button:hover,.cv a:hover{filter:brightness(1.2);text-decoration:underline}
+.cv .dots{margin-top:40px}
+.cv .dots button{padding:10px 0;width:38px;margin-right:7px}
+.cv .dots button:after{content:'';display:block;height:4px;background:#666}
+.cv .dots [aria-pressed=true]:after{background:#f52232}
+.cv #browse{padding:24px 5vw}
+.cv .tools{justify-content:space-between}
+.cv input,.cv select,.cv textarea{border:1px solid #48484c;background:#19191d;border-radius:7px;padding:11px 14px;max-width:100%}
+.cv section{margin:44px 0}
+.cv .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(175px,44%),1fr));gap:24px 16px;align-items:start}
+.cv .shelf button{padding:0;text-align:left;min-width:0;overflow-wrap:anywhere}
+.cv .shelf img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;margin-bottom:10px;transition:transform .2s}
+.cv .shelf button:hover img{transform:translateY(-5px)}
+.cv .shelf span{display:block;color:#bfbfc6;font-weight:400;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cv dialog{margin:auto;width:min(95vw,610px);max-height:90vh;border-radius:14px;background:#111114;color:white}
+.cv dialog::backdrop{background:#000c}
+.cv dialog img{width:100%;max-height:215px;object-fit:cover}
+.cv .inside{padding:24px}
+.cv .exit{position:absolute;right:10px;top:10px;background:black;border-radius:50%;font-size:24px;padding:2px 13px}
+.cv .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cv select,.cv textarea{display:block;width:100%;margin:6px 0 16px}
+.cv footer{border-top:1px solid #333;padding:24px 0;color:#999}
+@media(max-width:630px){.cv nav{gap:12px;font-size:14px}.cv .logo{font-size:21px}.cv .red,.cv .light{padding:10px 12px}.cv header{background-position:60% center;text-shadow:0 2px 8px #000}.cv header a{text-shadow:none}.cv .inside{padding:16px}}
